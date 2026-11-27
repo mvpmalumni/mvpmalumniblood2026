@@ -61,6 +61,26 @@
     "location": "https://maps.app.goo.gl/A5aFpscgfmuzis6UA"
   },
   {
+    "name": "GK Energy Limited",
+    "lat": 18.499765724567677,
+    "lng": 73.82084023792245,
+    "area": "Kothrud",
+    "city": "Pune",
+    "date": ["16-Dec-26"],
+    "address": "19th Floor, Tower A, Gokhale Business Bay, opp. City Pride, Paschimanagri, Kothrud, Pune, Maharashtra 411038",
+    "location": "https://maps.app.goo.gl/vvmhghtTKpms7UAY7"
+  },
+  {
+    "name": "Iaura System Pvt Ltd & Dataeaze",
+    "lat": 18.54502013437208,
+    "lng": 73.83877428063373,
+    "area": "Shivajinagar",
+    "city": "Pune",
+    "date": ["11-Dec-26"],
+    "address": "1st Floor, 209/1B/1A, Timeless Building, Range Hill Rd, Pune, Maharashtra 411020",
+    "location": "https://maps.app.goo.gl/deSJMNgE6Tbqu2fu7"
+  },
+  {
     "name": "Aditya Dental College, Beed",
     "lat": 18.99442822699618,
     "lng": 75.77987346338571,
