@@ -228,6 +228,7 @@ let map, userMarker = null, nearestMarker = null;
 let liveWatchId = null;
 let activeNavigationCenter = null;
 let selectedCenterForLive = null;
+let liveHasInitialView = false;
 let watchID = null;
 let centerMarkers = [];
 let showAllLocations = false;
@@ -428,7 +429,7 @@ function setUserMarker(lat, lng) {
 }
 
 // SMART ZOOM & COLLISION DETECTION
-function computeAndShowNearby(userLat, userLng) {
+function computeAndShowNearby(userLat, userLng, options = {}) {
   if (!filteredCenters || filteredCenters.length === 0) return;
 
   filteredCenters.forEach(c => {
@@ -506,8 +507,10 @@ function computeAndShowNearby(userLat, userLng) {
     m.getLatLng && m.getLatLng().lat === nearest.lat && m.getLatLng().lng === nearest.lng
   ) || null;
 
-  // SMART ZOOM IMPLEMENTATION
-  applySmartZoom(userLat, userLng, zoomCenters, spread);
+  // Keep the current zoom stable during live tracking; only auto-frame on normal location searches.
+  if (!options.skipAutoZoom) {
+    applySmartZoom(userLat, userLng, zoomCenters, spread);
+  }
 
   showPanel(nearest, nearest._distance_km, nearest.address || (nearest.area + ", " + nearest.city));
   renderNearbyList(filteredCenters.slice().sort((a,b) => a._distance_km - b._distance_km));
@@ -736,7 +739,7 @@ function startLiveNavigation(center) {
     // Preserve an explicitly selected centre. If none was selected, use the
     // nearest centre for the chosen date after the first GPS fix.
     const requestedDestination = selectedCenterForLive;
-    computeAndShowNearby(lat, lng);
+    computeAndShowNearby(lat, lng, { skipAutoZoom: true });
     const destination = requestedDestination || filteredCenters.reduce((best, item) =>
       (!best || item._distance_km < best._distance_km) ? item : best, null);
 
@@ -744,7 +747,8 @@ function startLiveNavigation(center) {
     if (destination) {
       const distance = haversine(lat, lng, destination.lat, destination.lng);
       destination._distance_km = distance;
-      drawRoute(lat, lng, destination.lat, destination.lng);
+      drawRoute(lat, lng, destination.lat, destination.lng, !liveHasInitialView);
+      liveHasInitialView = true;
       showPanel(destination, distance, destination.address || (destination.area + ", " + destination.city));
       markSelectedInNearbyList(destination);
       updateOpenMapsLink(destination);
@@ -757,6 +761,7 @@ function startLiveNavigation(center) {
       navigator.geolocation.clearWatch(liveWatchId);
       liveWatchId = null;
     }
+    liveHasInitialView = false;
     navBtn.textContent = "Navigate";
     navBtn.removeAttribute("aria-disabled");
     const messages = {
@@ -791,7 +796,7 @@ function onCenterClick(center, markerInstance) {
   }
 }
 
-function drawRoute(origLat, origLng, destLat, destLng) {
+function drawRoute(origLat, origLng, destLat, destLng, fitMap = true) {
   clearRoute();
   routeLine = L.polyline([[origLat, origLng], [destLat, destLng]], { 
     color: '#2d6cdf', 
@@ -800,7 +805,11 @@ function drawRoute(origLat, origLng, destLat, destLng) {
   }).addTo(map);
 
   try {
-    map.fitBounds(L.latLngBounds([[origLat, origLng], [destLat, destLng]]), { padding: [80,80] });
+    if (fitMap) {
+      map.fitBounds(L.latLngBounds([[origLat, origLng], [destLat, destLng]]), { padding: [80,80] });
+    } else {
+      map.panTo([origLat, origLng], { animate: true, duration: 0.5 });
+    }
   } catch(e){}
 }
 
