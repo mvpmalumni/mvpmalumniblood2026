@@ -156,20 +156,24 @@
 <body>
 
 <header>
-  Mega Blood Donation CAMP 2026<br>
-  MVPM Alumni Across Maharashtra
-  <button id="locBtn">Live Location</button>
+  Mega Blood Donation Camp 2026
+  <span class="header-subtitle">MVPM Alumni Across Maharashtra</span>
+  <button id="locBtn" type="button">Find Nearest Location</button>
 </header>
 
-<select id="dateSelect"></select>
+<div class="controls-wrap">
+  <label class="control-label" for="dateSelect">Find camps by donation date</label>
+  <select id="dateSelect" aria-label="Select donation date"></select>
+</div>
 <div id="map"></div>
 
 <div id="panel">
-  <div class="title" id="cName">Select a date and enable location</div>
-  <div class="meta" id="cAddr"></div>
+  <div class="title" id="cName">Find your nearest blood donation centre</div>
+  <div class="meta" id="cAddr">Select a date or use Find Nearest Location to discover nearby camps.</div>
   <div class="dist" id="cDist"></div>
-  <a id="navBtn" href="#" target="_blank">Navigate</a>
+  <a id="navBtn" href="#" target="_blank" rel="noopener" style="display:none">Navigate</a>
   <div id="nearbyList"></div>
+  <button id="exploreBtn" type="button">Explore More Locations</button>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -202,8 +206,22 @@ fetch("centres.json")
   })
   .catch(err => {
     console.error(err);
-    alert("Unable to load centres.json. Check file and run via HTTP server.");
+    document.getElementById("cName").textContent = "Unable to load donation centre data";
+    document.getElementById("cAddr").textContent = "Please check that centres.json is available and the page is running through a web server.";
   });
+
+let showAllLocations = false;
+document.getElementById("exploreBtn").addEventListener("click", () => {
+  showAllLocations = !showAllLocations;
+  const p = userMarker ? userMarker.getLatLng() : null;
+  if (p) {
+    computeAndShowNearby(p.lat, p.lng);
+  } else {
+    renderNearbyList(filteredCenters.slice());
+  }
+  document.getElementById("exploreBtn").textContent =
+    showAllLocations ? "Show Nearby Locations" : "Explore More Locations";
+});
 
 function loadDates() {
   const dateSet = new Set();
@@ -211,15 +229,13 @@ function loadDates() {
     if(Array.isArray(c.date)) c.date.forEach(d => dateSet.add(d));
     else if (c.date) dateSet.add(c.date);
   });
-  const dates = Array.from(dateSet).sort();
+  const dates = Array.from(dateSet).sort((a, b) => parseCampDate(a) - parseCampDate(b));
   const select = document.getElementById("dateSelect");
 
-  const defaultOpt = document.createElement("option");
-  defaultOpt.value = "";
-  defaultOpt.textContent = "Select Date";
-  defaultOpt.disabled = true;
-  defaultOpt.selected = true;
-  select.appendChild(defaultOpt);
+  const allOpt = document.createElement("option");
+  allOpt.value = "ALL";
+  allOpt.textContent = "All Upcoming Camps";
+  select.appendChild(allOpt);
 
   dates.forEach(d => {
     const opt = document.createElement("option");
@@ -228,19 +244,37 @@ function loadDates() {
     select.appendChild(opt);
   });
 
+  select.value = "ALL";
   select.onchange = () => {
     filterCenters();
     clearRoute();
     clearNearest();
     hidePanelInfo();
+    if (userMarker) {
+      const p = userMarker.getLatLng();
+      computeAndShowNearby(p.lat, p.lng);
+    }
   };
+  filterCenters();
+}
+
+function parseCampDate(value) {
+  const months = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+  const match = String(value || "").match(/^(\d{1,2})-([A-Za-z]{3})-(\d{2,4})$/);
+  if (!match) return new Date(8640000000000000);
+  let year = Number(match[3]);
+  if (year < 100) year += 2000;
+  return new Date(year, months[match[2]], Number(match[1]));
 }
 
 function filterCenters() {
   const selected = document.getElementById("dateSelect").value;
+  const today = new Date();
+  today.setHours(0,0,0,0);
   filteredCenters = allCenters.filter(c => {
-    if(Array.isArray(c.date)) return c.date.includes(selected);
-    return c.date === selected;
+    const dates = Array.isArray(c.date) ? c.date : [c.date];
+    if (selected === "ALL") return dates.some(d => parseCampDate(d) >= today);
+    return dates.includes(selected);
   });
   refreshMarkers();
 }
@@ -303,27 +337,30 @@ document.getElementById("locBtn").onclick = function () {
   if (watchID) {
     navigator.geolocation.clearWatch(watchID);
     watchID = null;
-    this.textContent = "Live Track";
+    this.textContent = "Find Nearest Location";
     alert("Live tracking stopped");
     showAllLabels();
     return;
   }
 
-  this.textContent = "Stop Track";
-  hideAllLabels();
-
   if (!navigator.geolocation) {
-    alert("Geolocation not supported");
+    alert("Location is not supported by this browser. You can still explore all centres on the map.");
     return;
   }
 
+  this.textContent = "Stop Live Tracking";
+  hideAllLabels();
   watchID = navigator.geolocation.watchPosition(async pos => {
     const lat = pos.coords.latitude, lng = pos.coords.longitude;
     setUserMarker(lat, lng);
     computeAndShowNearby(lat, lng);
   }, err => {
-    alert("GPS Error: " + (err.message || err.code));
-  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 5000 });
+    if (watchID) navigator.geolocation.clearWatch(watchID);
+    watchID = null;
+    document.getElementById("locBtn").textContent = "Find Nearest Location";
+    showAllLabels();
+    alert("Unable to get your location: " + (err.message || err.code) + ". You can still select a location by tapping the map.");
+  }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 10000 });
 };
 
 function setUserMarker(lat, lng) {
@@ -366,6 +403,9 @@ function computeAndShowNearby(userLat, userLng) {
 
   const nearby = filteredCenters.filter(c => c._distance_km <= NEARBY_KM)
     .sort((a,b) => a._distance_km - b._distance_km);
+  const listToShow = showAllLocations
+    ? filteredCenters.slice().sort((a,b) => a._distance_km - b._distance_km)
+    : [nearest, ...nearby.filter(x => x !== nearest)];
 
   centerMarkers.forEach(m => { try{ map.removeLayer(m); }catch{} });
   centerMarkers = [];
@@ -430,7 +470,7 @@ function computeAndShowNearby(userLat, userLng) {
   applySmartZoom(userLat, userLng, nearby, spread);
 
   showPanel(nearest, nearest._distance_km, nearest.address || (nearest.area + ", " + nearest.city));
-  renderNearbyList([nearest, ...nearby.filter(x => x !== nearest)]);
+  renderNearbyList(listToShow);
 }
 
 // Calculate spread of markers (max distance between any two)
@@ -630,9 +670,10 @@ function clearNearest() {
 function showPanel(center, dist, addrText) {
   document.getElementById("cName").textContent = center.name;
   document.getElementById("cAddr").textContent = addrText || "";
-  document.getElementById("cDist").textContent = "Distance: " + (dist ? dist.toFixed(2) : "0.00") + " km";
+  document.getElementById("cDist").textContent = Number.isFinite(dist) ? "Distance: " + dist.toFixed(2) + " km" : "";
 
   let navBtn = document.getElementById("navBtn");
+  navBtn.style.display = "inline-block";
   if (userMarker) {
     const u = userMarker.getLatLng();
     navBtn.href = `https://www.google.com/maps/dir/?api=1&origin=${u.lat},${u.lng}&destination=${center.lat},${center.lng}`;
@@ -645,61 +686,60 @@ function showPanel(center, dist, addrText) {
 
 function renderNearbyList(listCenters) {
   const container = document.getElementById('nearbyList');
+  const exploreBtn = document.getElementById('exploreBtn');
   container.innerHTML = "";
 
   if (!listCenters || listCenters.length === 0) {
-    container.innerHTML = "<div style='color:#666;margin-top:10px'>No nearby centers (within " + NEARBY_KM + " km).</div>";
+    container.innerHTML = "<div style='color:#666;margin-top:10px'>No centres are available for this selection.</div>";
+    exploreBtn.style.display = "none";
     return;
   }
 
-  listCenters.forEach((c, idx) => {
+  const ordered = listCenters.slice().sort((a, b) => {
+    const da = Number.isFinite(a._distance_km) ? a._distance_km : Infinity;
+    const db = Number.isFinite(b._distance_km) ? b._distance_km : Infinity;
+    return da - db;
+  });
+
+  ordered.forEach((c, idx) => {
     const item = document.createElement('div');
     item.className = 'nearby-item';
-    const left = document.createElement('div'); 
+    const left = document.createElement('div');
     left.className = 'nearby-left';
-    const name = document.createElement('div'); 
+    const name = document.createElement('div');
     name.className = 'nearby-name';
-    name.textContent = (idx === 0 ? "🎯 " : "") + c.name;
-    const meta = document.createElement('div'); 
+    name.textContent = (idx === 0 && Number.isFinite(c._distance_km) ? "📍 " : "") + c.name;
+    const meta = document.createElement('div');
     meta.className = 'nearby-meta';
-    const dateText = Array.isArray(c.date) ? c.date.join(", ") : c.date;
-    meta.innerHTML = `${c.address || (c.area + ', ' + c.city)}<br><small>${dateText} • ${c._distance_km.toFixed(2)} km</small>`;
-    left.appendChild(name); 
+    const dateText = Array.isArray(c.date) ? c.date.join(", ") : (c.date || "");
+    const distanceText = Number.isFinite(c._distance_km) ? " • " + c._distance_km.toFixed(2) + " km away" : "";
+    meta.textContent = (c.address || ((c.area || "") + ", " + (c.city || ""))) + " | " + dateText + distanceText;
+    left.appendChild(name);
     left.appendChild(meta);
 
     const right = document.createElement('div');
     const nav = document.createElement('a');
     nav.className = 'nav-btn-small';
     nav.textContent = 'Navigate';
-    if (userMarker) {
-      const u = userMarker.getLatLng();
-      nav.href = `https://www.google.com/maps/dir/?api=1&origin=${u.lat},${u.lng}&destination=${c.lat},${c.lng}`;
-    } else {
-      nav.href = `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}`;
-    }
+    nav.href = userMarker
+      ? `https://www.google.com/maps/dir/?api=1&origin=${userMarker.getLatLng().lat},${userMarker.getLatLng().lng}&destination=${c.lat},${c.lng}`
+      : (c.location || `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}`);
     nav.target = "_blank";
-    nav.addEventListener('click', (ev) => {
-      if (userMarker) {
-        drawRoute(userMarker.getLatLng().lat, userMarker.getLatLng().lng, c.lat, c.lng);
-        showPanel(c, c._distance_km, c.address || (c.area + ', ' + c.city));
-      } else {
-        alert('Enable Live Track or click on map to set your origin for route preview.');
-      }
-    });
-
+    nav.rel = "noopener";
     right.appendChild(nav);
     item.appendChild(left);
     item.appendChild(right);
     container.appendChild(item);
 
-    item.querySelector('.nearby-left').addEventListener('click', () => {
+    left.addEventListener('click', () => {
       const marker = centerMarkers.find(m => {
-        const latlng = m.getLatLng ? m.getLatLng() : null;
-        return latlng && Math.abs(latlng.lat - c.lat) < 1e-6 && Math.abs(latlng.lng - c.lng) < 1e-6;
+        const ll = m.getLatLng ? m.getLatLng() : null;
+        return ll && Math.abs(ll.lat - c.lat) < 1e-6 && Math.abs(ll.lng - c.lng) < 1e-6;
       });
       if (marker && marker.fire) marker.fire('click');
     });
   });
+  exploreBtn.style.display = filteredCenters.length > 0 ? "block" : "none";
 }
 
 function markSelectedInNearbyList(selectedCenter) {
@@ -739,6 +779,8 @@ function hidePanelInfo() {
   document.getElementById("cDist").textContent = "";
   document.getElementById("nearbyList").innerHTML = "";
   document.getElementById("navBtn").href = "#";
+  document.getElementById("navBtn").style.display = "none";
+  document.getElementById("exploreBtn").style.display = filteredCenters.length ? "block" : "none";
 }
 
 function greenIcon() {
