@@ -664,80 +664,96 @@ function renderPopupHtml(center, distKm) {
   return `<div><b>${escapeHtml(center.name)}</b><br><div style="font-size:13px">${escapeHtml(address)}</div><div style="font-size:12px;color:#333;margin-top:4px">Date(s): ${escapeHtml(dates)}</div>${distText}</div>`;
 }
 
-function googleDirectionsUrl(center, lat, lng) {
-  return `https://www.google.com/maps/dir/?api=1&origin=${lat},${lng}&destination=${center.lat},${center.lng}`;
+function googleDirectionsUrl(center) {
+  // Let Google Maps use the device's current live GPS position as the origin.
+  return `https://www.google.com/maps/dir/?api=1&destination=${center.lat},${center.lng}&travelmode=driving`;
 }
 
-// Clicking Navigate starts continuous location updates immediately.
-// The browser will show its normal location-permission prompt if permission is not yet granted.
+// Start continuous GPS updates when the visitor clicks Navigate.
+// The browser asks for location permission automatically when needed.
 function startLiveNavigation(center) {
   if (!navigator.geolocation) {
     alert("Live Location is not supported by this browser.");
     return;
   }
 
-  activeNavigationCenter = center;
-  selectedCenterForLive = center;
-  const mapsTab = window.open("about:blank", "_blank");
+  if (!window.isSecureContext) {
+    alert("Live Location requires a secure website (HTTPS). Please open this page using its HTTPS address, not as a local HTML file.");
+    return;
+  }
 
-  function handlePosition(pos) {
+  selectedCenterForLive = center;
+
+  // If live tracking is already active, change the destination without creating
+  // another GPS watcher.
+  if (liveWatchId !== null) {
+    const current = userMarker ? userMarker.getLatLng() : null;
+    if (current) {
+      const distance = haversine(current.lat, current.lng, center.lat, center.lng);
+      center._distance_km = distance;
+      drawRoute(current.lat, current.lng, center.lat, center.lng);
+      showPanel(center, distance, center.address || (center.area + ", " + center.city));
+      markSelectedInNearbyList(center);
+    }
+    window.open(googleDirectionsUrl(center), "_blank", "noopener");
+    return;
+  }
+
+  // Open the tab directly during the click gesture so popup blockers are less
+  // likely to block it. It is redirected once the first GPS fix arrives.
+  const mapsTab = window.open("about:blank", "_blank");
+  let firstFixHandled = false;
+
+  liveWatchId = navigator.geolocation.watchPosition(pos => {
     const lat = pos.coords.latitude;
     const lng = pos.coords.longitude;
 
     setUserMarker(lat, lng);
+
+    // Save the visitor's chosen destination before the nearest-centre refresh,
+    // because that refresh updates the information card to the nearest centre.
+    const destination = selectedCenterForLive;
     computeAndShowNearby(lat, lng);
 
-    if (activeNavigationCenter) {
-      const destination = activeNavigationCenter;
+    // Restore the visitor's chosen destination after every GPS refresh.
+    selectedCenterForLive = destination;
+    if (destination) {
       const distance = haversine(lat, lng, destination.lat, destination.lng);
       destination._distance_km = distance;
       drawRoute(lat, lng, destination.lat, destination.lng);
       showPanel(destination, distance, destination.address || (destination.area + ", " + destination.city));
       markSelectedInNearbyList(destination);
+    }
 
-      const url = googleDirectionsUrl(destination, lat, lng);
+    if (!firstFixHandled) {
+      firstFixHandled = true;
+      const url = googleDirectionsUrl(center);
       if (mapsTab && !mapsTab.closed) {
         mapsTab.location.href = url;
       } else {
-        window.location.assign(url);
+        // Popup blocked: leave a normal, user-clickable Google Maps link.
+        const navBtn = document.getElementById("navBtn");
+        navBtn.href = url;
+        navBtn.target = "_blank";
+        alert("Live Location is active on this page, but your browser blocked the Google Maps tab. Please click Navigate once more to open directions.");
       }
-      activeNavigationCenter = null;
-    } else if (selectedCenterForLive) {
-      const destination = selectedCenterForLive;
-      drawRoute(lat, lng, destination.lat, destination.lng);
     }
-  }
-
-  if (liveWatchId !== null) {
-    // Tracking is already active; use the latest known position for this destination.
-    if (userMarker) {
-      const pos = userMarker.getLatLng();
-      const url = googleDirectionsUrl(center, pos.lat, pos.lng);
-      if (mapsTab && !mapsTab.closed) mapsTab.location.href = url;
-      else window.location.assign(url);
-      drawRoute(pos.lat, pos.lng, center.lat, center.lng);
-      activeNavigationCenter = null;
-    }
-    return;
-  }
-
-  liveWatchId = navigator.geolocation.watchPosition(handlePosition, err => {
+  }, err => {
     if (mapsTab && !mapsTab.closed) mapsTab.close();
-    activeNavigationCenter = null;
-    const messages = {
-      1: "Location permission was denied. Please allow location access in your browser settings and try again.",
-      2: "Your location is currently unavailable. Please try again.",
-      3: "Location request timed out. Please try again."
-    };
-    alert(messages[err.code] || ("Unable to access Live Location: " + (err.message || "Unknown error")));
     if (liveWatchId !== null) {
       navigator.geolocation.clearWatch(liveWatchId);
       liveWatchId = null;
     }
+    const messages = {
+      1: "Location permission was denied. Allow location access for this website in your browser settings, then try Navigate again.",
+      2: "Your current location is unavailable. Please check your device's location services and try again.",
+      3: "The location request timed out. Please try again."
+    };
+    alert(messages[err.code] || ("Unable to access Live Location: " + (err.message || "Unknown error")));
   }, {
     enableHighAccuracy: true,
     maximumAge: 0,
-    timeout: 20000
+    timeout: 30000
   });
 }
 
@@ -797,12 +813,8 @@ function showPanel(center, dist, addrText) {
 
   let navBtn = document.getElementById("navBtn");
   navBtn.onclick = function(event) { event.preventDefault(); startLiveNavigation(center); };
-  if (userMarker) {
-    const u = userMarker.getLatLng();
-    navBtn.href = `https://www.google.com/maps/dir/?api=1&origin=${u.lat},${u.lng}&destination=${center.lat},${center.lng}`;
-  } else {
-    navBtn.href = `https://www.google.com/maps/dir/?api=1&destination=${center.lat},${center.lng}`;
-  }
+  navBtn.href = googleDirectionsUrl(center);
+  navBtn.target = "_blank";
 
   document.getElementById("panel").style.display = "block";
 }
