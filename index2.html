@@ -236,6 +236,16 @@ let routeLine = null;
 const NEARBY_KM = 10;
 const MAX_ZOOM = 17;
 
+// The main Navigate button is always wired, including before GPS is enabled.
+document.getElementById("navBtn").addEventListener("click", event => {
+  event.preventDefault();
+  if (!document.getElementById("dateSelect").value || filteredCenters.length === 0) {
+    alert("Please select a donation date first.");
+    return;
+  }
+  startLiveNavigation(selectedCenterForLive || null);
+});
+
 // Label position directions for collision avoidance
 const LABEL_DIRECTIONS = [
   'top', 'bottom', 'right', 'left', 
@@ -294,7 +304,7 @@ function loadDates() {
 
 function parseCampDate(value) {
   const months = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
-  const match = String(value || "").match(/^(\\d{1,2})-([A-Za-z]{3})-(\\d{2,4})$/);
+  const match = String(value || "").match(/^(\d{1,2})-([A-Za-z]{3})-(\d{2,4})$/);
   if (!match) return new Date(8640000000000000);
   let year = Number(match[3]);
   if (year < 100) year += 2000;
@@ -691,17 +701,25 @@ function startLiveNavigation(center) {
     alert("Live Location requires HTTPS. Please open this website using its secure HTTPS address.");
     return;
   }
+  if (!filteredCenters.length) {
+    alert("Please select a donation date first.");
+    return;
+  }
 
-  selectedCenterForLive = center;
+  if (center) selectedCenterForLive = center;
+
+  // If live tracking is already active, immediately redraw the route to the
+  // newly selected centre using the latest known position.
   if (liveWatchId !== null) {
-    if (userMarker) {
+    if (userMarker && selectedCenterForLive) {
       const current = userMarker.getLatLng();
-      const distance = haversine(current.lat, current.lng, center.lat, center.lng);
-      center._distance_km = distance;
-      drawRoute(current.lat, current.lng, center.lat, center.lng);
-      showPanel(center, distance, center.address || (center.area + ", " + center.city));
-      markSelectedInNearbyList(center);
-      updateOpenMapsLink(center);
+      const destination = selectedCenterForLive;
+      const distance = haversine(current.lat, current.lng, destination.lat, destination.lng);
+      destination._distance_km = distance;
+      drawRoute(current.lat, current.lng, destination.lat, destination.lng);
+      showPanel(destination, distance, destination.address || (destination.area + ", " + destination.city));
+      markSelectedInNearbyList(destination);
+      updateOpenMapsLink(destination);
     }
     return;
   }
@@ -715,11 +733,14 @@ function startLiveNavigation(center) {
     const lng = pos.coords.longitude;
     setUserMarker(lat, lng);
 
-    // Refresh distances/nearest-centre highlighting, then keep the chosen destination.
-    const destination = selectedCenterForLive;
+    // Preserve an explicitly selected centre. If none was selected, use the
+    // nearest centre for the chosen date after the first GPS fix.
+    const requestedDestination = selectedCenterForLive;
     computeAndShowNearby(lat, lng);
-    selectedCenterForLive = destination;
+    const destination = requestedDestination || filteredCenters.reduce((best, item) =>
+      (!best || item._distance_km < best._distance_km) ? item : best, null);
 
+    selectedCenterForLive = destination;
     if (destination) {
       const distance = haversine(lat, lng, destination.lat, destination.lng);
       destination._distance_km = distance;
@@ -728,6 +749,7 @@ function startLiveNavigation(center) {
       markSelectedInNearbyList(destination);
       updateOpenMapsLink(destination);
     }
+
     navBtn.textContent = "Live Location Active";
     navBtn.removeAttribute("aria-disabled");
   }, err => {
@@ -754,18 +776,19 @@ function updateOpenMapsLink(center) {
 }
 
 function onCenterClick(center, markerInstance) {
-  let originLatLng = null;
-  if (userMarker) originLatLng = userMarker.getLatLng();
-  if (!originLatLng) {
-    alert("Please find your nearest location or tap the map to set your starting point for directions.");
-    if (markerInstance && markerInstance.openPopup) markerInstance.openPopup();
-    return;
-  }
-
-  drawRoute(originLatLng.lat, originLatLng.lng, center.lat, center.lng);
+  selectedCenterForLive = center;
   if (markerInstance && markerInstance.openPopup) markerInstance.openPopup();
-  showPanel(center, center._distance_km, center.address || (center.area + ", " + center.city));
-  markSelectedInNearbyList(center);
+
+  if (userMarker) {
+    const originLatLng = userMarker.getLatLng();
+    const distance = haversine(originLatLng.lat, originLatLng.lng, center.lat, center.lng);
+    center._distance_km = distance;
+    drawRoute(originLatLng.lat, originLatLng.lng, center.lat, center.lng);
+    showPanel(center, distance, center.address || (center.area + ", " + center.city));
+    markSelectedInNearbyList(center);
+  } else {
+    showPanel(center, center._distance_km, center.address || (center.area + ", " + center.city));
+  }
 }
 
 function drawRoute(origLat, origLng, destLat, destLng) {
@@ -808,7 +831,6 @@ function showPanel(center, dist, addrText) {
     (addrText || "") + (dateText ? " | Donation date: " + dateText : "");
 
   let navBtn = document.getElementById("navBtn");
-  navBtn.onclick = function(event) { event.preventDefault(); startLiveNavigation(center); };
   navBtn.href = "#";
   navBtn.removeAttribute("target");
   if (liveWatchId === null) navBtn.textContent = "Navigate";
