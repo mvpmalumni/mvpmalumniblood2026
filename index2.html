@@ -38,6 +38,7 @@
   }
 
 /* UPDATED dropdown style */
+.date-count { max-width:1200px; margin:8px auto 0; padding:0 16px; color:#17324d; font-size:14px; font-weight:700; }
 #dateSelect {
   width:100%;
   padding:10px;
@@ -67,7 +68,12 @@
     border-radius:8px; text-decoration:none; font-weight:bold;
     display:inline-block; margin:3px 0 8px;
   }
-  #navBtn:hover, .nav-btn-small:hover, #exploreBtn:hover { filter:brightness(.95); }
+  #navBtn:hover, #openMapsBtn:hover, .nav-btn-small:hover, #exploreBtn:hover { filter:brightness(.95); }
+  #openMapsBtn {
+    background:#188038; color:white; padding:10px 15px;
+    border-radius:8px; text-decoration:none; font-weight:bold;
+    display:inline-block; margin:3px 0 8px;
+  }
 
   .nearest-card {
     border:1px solid #f0c7c7; border-left:5px solid #c62828;
@@ -191,6 +197,7 @@
 </header>
 
 <select id="dateSelect"></select>
+<div id="dateCount" class="date-count" aria-live="polite"></div>
 <div id="map"></div>
 
 <div id="panel">
@@ -204,7 +211,8 @@
     <div class="title" id="cName">Select a date and find your location</div>
     <div class="meta" id="cAddr"></div>
     <div class="dist" id="cDist"></div>
-    <a id="navBtn" href="#" target="_blank" rel="noopener">Navigate</a>
+    <a id="navBtn" href="#">Navigate</a>
+    <a id="openMapsBtn" href="#" target="_blank" rel="noopener" style="display:none;margin-left:8px">Open in Google Maps</a>
   </div>
   <div id="listHeading">Nearby Donation Centres</div>
   <div id="nearbyList"></div>
@@ -273,6 +281,7 @@ function loadDates() {
   });
 
   select.onchange = () => {
+    selectedCenterForLive = null;
     filterCenters();
     clearRoute();
     clearNearest();
@@ -298,6 +307,9 @@ function filterCenters() {
     if(Array.isArray(c.date)) return c.date.includes(selected);
     return c.date === selected;
   });
+  document.getElementById("dateCount").textContent = selected
+    ? `Total centres are: ${filteredCenters.length}`
+    : "";
   refreshMarkers();
 }
 
@@ -665,96 +677,80 @@ function renderPopupHtml(center, distKm) {
 }
 
 function googleDirectionsUrl(center) {
-  // Let Google Maps use the device's current live GPS position as the origin.
   return `https://www.google.com/maps/dir/?api=1&destination=${center.lat},${center.lng}&travelmode=driving`;
 }
 
-// Start continuous GPS updates when the visitor clicks Navigate.
-// The browser asks for location permission automatically when needed.
+// Step 1: start/continue live location and show navigation on this website.
+// Google Maps is opened only if the visitor separately clicks "Open in Google Maps".
 function startLiveNavigation(center) {
   if (!navigator.geolocation) {
     alert("Live Location is not supported by this browser.");
     return;
   }
-
   if (!window.isSecureContext) {
-    alert("Live Location requires a secure website (HTTPS). Please open this page using its HTTPS address, not as a local HTML file.");
+    alert("Live Location requires HTTPS. Please open this website using its secure HTTPS address.");
     return;
   }
 
   selectedCenterForLive = center;
-
-  // If live tracking is already active, change the destination without creating
-  // another GPS watcher.
   if (liveWatchId !== null) {
-    const current = userMarker ? userMarker.getLatLng() : null;
-    if (current) {
+    if (userMarker) {
+      const current = userMarker.getLatLng();
       const distance = haversine(current.lat, current.lng, center.lat, center.lng);
       center._distance_km = distance;
       drawRoute(current.lat, current.lng, center.lat, center.lng);
       showPanel(center, distance, center.address || (center.area + ", " + center.city));
       markSelectedInNearbyList(center);
+      updateOpenMapsLink(center);
     }
-    window.open(googleDirectionsUrl(center), "_blank", "noopener");
     return;
   }
 
-  // Open the tab directly during the click gesture so popup blockers are less
-  // likely to block it. It is redirected once the first GPS fix arrives.
-  const mapsTab = window.open("about:blank", "_blank");
-  let firstFixHandled = false;
+  const navBtn = document.getElementById("navBtn");
+  navBtn.textContent = "Starting Live Location...";
+  navBtn.setAttribute("aria-disabled", "true");
 
   liveWatchId = navigator.geolocation.watchPosition(pos => {
     const lat = pos.coords.latitude;
     const lng = pos.coords.longitude;
-
     setUserMarker(lat, lng);
 
-    // Save the visitor's chosen destination before the nearest-centre refresh,
-    // because that refresh updates the information card to the nearest centre.
+    // Refresh distances/nearest-centre highlighting, then keep the chosen destination.
     const destination = selectedCenterForLive;
     computeAndShowNearby(lat, lng);
-
-    // Restore the visitor's chosen destination after every GPS refresh.
     selectedCenterForLive = destination;
+
     if (destination) {
       const distance = haversine(lat, lng, destination.lat, destination.lng);
       destination._distance_km = distance;
       drawRoute(lat, lng, destination.lat, destination.lng);
       showPanel(destination, distance, destination.address || (destination.area + ", " + destination.city));
       markSelectedInNearbyList(destination);
+      updateOpenMapsLink(destination);
     }
-
-    if (!firstFixHandled) {
-      firstFixHandled = true;
-      const url = googleDirectionsUrl(center);
-      if (mapsTab && !mapsTab.closed) {
-        mapsTab.location.href = url;
-      } else {
-        // Popup blocked: leave a normal, user-clickable Google Maps link.
-        const navBtn = document.getElementById("navBtn");
-        navBtn.href = url;
-        navBtn.target = "_blank";
-        alert("Live Location is active on this page, but your browser blocked the Google Maps tab. Please click Navigate once more to open directions.");
-      }
-    }
+    navBtn.textContent = "Live Location Active";
+    navBtn.removeAttribute("aria-disabled");
   }, err => {
-    if (mapsTab && !mapsTab.closed) mapsTab.close();
     if (liveWatchId !== null) {
       navigator.geolocation.clearWatch(liveWatchId);
       liveWatchId = null;
     }
+    navBtn.textContent = "Navigate";
+    navBtn.removeAttribute("aria-disabled");
     const messages = {
-      1: "Location permission was denied. Allow location access for this website in your browser settings, then try Navigate again.",
-      2: "Your current location is unavailable. Please check your device's location services and try again.",
+      1: "Location permission was denied. Please allow location access in your browser settings.",
+      2: "Your location is unavailable. Please check your device location services.",
       3: "The location request timed out. Please try again."
     };
     alert(messages[err.code] || ("Unable to access Live Location: " + (err.message || "Unknown error")));
-  }, {
-    enableHighAccuracy: true,
-    maximumAge: 0,
-    timeout: 30000
-  });
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+}
+
+function updateOpenMapsLink(center) {
+  const link = document.getElementById("openMapsBtn");
+  if (!link || !center) return;
+  link.href = googleDirectionsUrl(center);
+  link.style.display = "inline-block";
 }
 
 function onCenterClick(center, markerInstance) {
@@ -813,8 +809,16 @@ function showPanel(center, dist, addrText) {
 
   let navBtn = document.getElementById("navBtn");
   navBtn.onclick = function(event) { event.preventDefault(); startLiveNavigation(center); };
-  navBtn.href = googleDirectionsUrl(center);
-  navBtn.target = "_blank";
+  navBtn.href = "#";
+  navBtn.removeAttribute("target");
+  if (liveWatchId === null) navBtn.textContent = "Navigate";
+  const mapsLink = document.getElementById("openMapsBtn");
+  if (liveWatchId !== null && userMarker) {
+    updateOpenMapsLink(center);
+  } else {
+    mapsLink.style.display = "none";
+    mapsLink.href = "#";
+  }
 
   document.getElementById("panel").style.display = "block";
 }
@@ -930,6 +934,7 @@ function hidePanelInfo() {
   document.getElementById("cDist").textContent = "";
   document.getElementById("nearbyList").innerHTML = "";
   document.getElementById("navBtn").href = "#";
+  document.getElementById("openMapsBtn").style.display = "none";
 }
 
 function greenIcon() {
