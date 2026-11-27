@@ -5,7 +5,7 @@
     "lng": 73.8396786430446,
     "area": "Model Colony",
     "city": "Pune",
-    "date": ["14-Dec-25"],
+    "date": ["06-Dec-26"],
     "address": "1099/a, Model Colony Rd, Model Colony, Shivajinagar, Pune, Maharashtra 411016",
     "location": "https://maps.app.goo.gl/Zx3oT19aB1PJ5iri9"
   },
@@ -15,7 +15,7 @@
     "lng": 73.8613581711641,
     "area": "Laxmi Boys Hostel",
     "city": "Pune",
-    "date": ["14-Dec-25"],
+    "date": ["06-Dec-26"],
     "address": "FVV6+5GX Laxmi Boys Hostel, Pune Near Zambre Palace, Pune, Maharashtra 411037",
     "location": "https://maps.app.goo.gl/EECgWtjpRyLeD6ru8"
   },
@@ -25,29 +25,9 @@
     "lng": 73.7781918,
     "area": "Baner",
     "city": "Pune",
-    "date": ["14-Dec-25"],
+    "date": ["06-Dec-26"],
     "address": "Balewadi Phata, Baner, Pune, Maharashtra 411045",
     "location": "https://maps.app.goo.gl/ahZkmXuX5v7V8dGs7"
-  },
-  {
-    "name": "Mahesh Vidyalaya Kothrud",
-    "lat": 18.5003417936853,
-    "lng": 73.8026775379225,
-    "area": "Kothrud",
-    "city": "Pune",
-    "date": ["14-Dec-25"],
-    "address": "Sangeetkar Shrikant Thakare Rd, Gananjay Society, Nalawade Baug, Kothrud, Pune, Maharashtra 411038",
-    "location": "https://maps.app.goo.gl/xr1SnwDSP8WEFhpW7"
-  },
-  {
-    "name": "Shri Laxmibai Dagdusheth Halwai Datta Mandir",
-    "lat": 18.514698877998516,
-    "lng": 73.85664988301943,
-    "area": "Budhwar Peth",
-    "city": "Pune",
-    "date": ["03-Dec-25"],
-    "address": "GV74+VM6, Abhay Khadilkar Rd, Mandai, Shukrawar Peth, Pune, Maharashtra 411002",
-    "location": "https://maps.app.goo.gl/yqzR8miiTP9TebNt6"
   },
   {
     "name": "Bizsolindia Services Private Limited",
@@ -55,7 +35,7 @@
     "lng": 73.78351014417956,
     "area": "Baner",
     "city": "Pune",
-    "date": ["12-Dec-25"],
+    "date": ["05-Dec-25"],
     "address": "14-17, Suyash Commercial Mall, Survey No. 74 & 75, above Union Bank of India, Baner, Pune, Maharashtra 411069",
     "location": "https://maps.app.goo.gl/LTtcacJy4UMsFesdA"
   },
@@ -65,89 +45,20 @@
     "lng": 73.855093,
     "area": "Sadashiv Peth",
     "city": "Pune",
-    "date": ["13-Dec-25"],
+    "date": ["12-Dec-26"],
     "address": "28, Bajirao Rd, Natu Baag, Shukrawar Peth, Pune, Maharashtra 411002",
     "location": "https://maps.app.goo.gl/QgntQiBbShcrkCSC8"
   },
-  {
-    "name": "Rathi Rathi and Co",
-    "lat": 18.49350,
-    "lng": 73.83506,
-    "area": "Erandwane",
-    "city": "Pune",
-    "date": ["13-Dec-25"],
-    "address": "Akshay Landmark, 501-504, Sinhgad Rd, opp. Pu La Deshpande Garden, Sarita Vihar Phase 2, Dattawadi, Pune, Maharashtra 411030",
-    "location": "https://maps.app.goo.gl/SQtJ7kNgw2Qmomno8"
-  },
-  {
-    "name": "Greenvissage",
-    "lat": 18.53681, 
-    "lng": 73.85129,
-    "area": "Deccan",
-    "city": "Pune",
-    "date": ["17-Dec-25"],
-    "address": "106, Mayfair Tower I, Sphurti Society, Wakadewadi, Shivajinagar, Pune, Maharashtra 411005",
-    "location": "https://maps.app.goo.gl/3Y54wQ3i9EiV5n4n6"
-  },
-  {
-    "name": "Precision Engineering Works Bhosari",
-    "lat": 18.62941, 
-    "lng": 73.83943,
-    "area": "Bhosari",
-    "city": "Pune",
-    "date": ["14-Dec-25"],
-    "address": "S-134 MIDC, Bhosari, Pimpri-Chinchwad, Maharashtra 411026",
-    "location": "https://maps.app.goo.gl/EYekzkwuHo6wTLd38"
-  },
-  {
-    "name": "Geminus Tech Pvt. Ltd",
-    "lat": 18.56043819890514,
-    "lng": 73.81093676676,
-    "area": "Aundh",
-    "city": "Pune",
-    "date": ["15-Dec-25"],
-    "address": "Sanghvi Kesari Rd, Sindh Society, Ward No. 8, Sadhu Vasvani Nagar, Aundh, Pune, Maharashtra 411067",
-    "location": "https://maps.app.goo.gl/UhGQJpbfeJPEfTUF7"
-  },
-  {
-    "name": "GK Energy Limited",
-    "lat": 18.499765724567677,
-    "lng": 73.82084023792245,
-    "area": "Kothrud",
-    "city": "Pune",
-    "date": ["19-Dec-25"],
-    "address": "19th Floor, Tower A, Gokhale Business Bay, opp. City Pride, Paschimanagri, Kothrud, Pune, Maharashtra 411038",
-    "location": "https://maps.app.goo.gl/vvmhghtTKpms7UAY7"
-  },
-  {
-    "name": "Industrial Trading Company",
-    "lat": 18.625711078110886,
-    "lng": 73.83796587673248,
-    "area": "Bhosari",
-    "city": "Pune",
-    "date": ["15-Dec-25"],
-    "address": "PESH INDUSTRIAL PREMISES Plot no. 79/1/A, First Floor, Gala No. 45 & 46, 'S' Block M.I.D.C, Near Century, Telco Road, Bhosari, Pune, 411026",
-    "location": "https://maps.app.goo.gl/31mp4qEayqqfTHBeA"
-  },
+  
   {
     "name": "Size Masters Technologies Ltd",
     "lat": 18.490283937564158,
     "lng": 73.92105651452583,
     "area": "Hadapsar",
     "city": "Pune",
-    "date": ["14-Dec-25"],
+    "date": ["05-Dec-26"],
     "address": "Plot No. 123, Lane No. 10, Ramtekdi Industrial Area, Hadapsar, Pune, Maharashtra 411013",
     "location": "https://maps.app.goo.gl/A5aFpscgfmuzis6UA"
-  },
-  {
-    "name": "Maheshwari Bhavan, Akola",
-    "lat": 20.704684983755367,
-    "lng": 77.00024011949522,
-    "area": "Akola",
-    "city": "Akola",
-    "date": ["14-Dec-25"],
-    "address": "P232+R56, New Radhakisan Plots, Akola, Maharashtra 444001",
-    "location": "https://maps.app.goo.gl/mjZd6BFHi4sYLqXT9"
   },
   {
     "name": "Aditya Dental College, Beed",
@@ -155,7 +66,7 @@
     "lng": 75.77987346338571,
     "area": "Sarda Estate",
     "city": "Beed",
-    "date": ["13-Dec-25"],
+    "date": ["05-Dec-26"],
     "address": "XQVH+PWX, Vipra Nagar, Beed, Maharashtra 431122",
     "location": "https://maps.app.goo.gl/PiwRphPsJBSHJjLj6"
   }
